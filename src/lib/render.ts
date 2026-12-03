@@ -252,5 +252,5 @@ export function renderDesign(spec: string, opts: RenderOptions = {}): string {
     body = profile(full, t * 0.6) + walk(root, inset(full, t * 0.6));
   }
   const safe = label.replace(/[&<>"]/g, "");
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${safe}" preserveAspectRatio="xMidYMid meet">${defs}<g stroke="${col.line}" stroke-width="3.5" stroke-linejoin="round">${body}</g></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" ${safe ? `role="img" aria-label="${safe}"` : `aria-hidden="true"`} preserveAspectRatio="xMidYMid meet">${defs}<g stroke="${col.line}" stroke-width="3.5" stroke-linejoin="round">${body}</g></svg>`;
 }

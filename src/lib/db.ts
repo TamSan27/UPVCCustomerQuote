@@ -1,5 +1,5 @@
 import mongoose, { Schema } from "mongoose";
-import { DEFAULT_SETTINGS, type Quote, type Settings } from "./types";
+import { DEFAULT_SETTINGS, replaceOldSample, type Quote, type Settings } from "./types";
 
 const URI = process.env.MONGODB_URI ?? "mongodb://127.0.0.1:27017/upvc_quotes";
 
@@ -37,7 +37,7 @@ export async function getSettings(): Promise<Settings> {
   await connect();
   const doc = await SettingsModel.findById("main").lean<{ data: Settings }>();
   if (!doc) return DEFAULT_SETTINGS;
-  return { ...DEFAULT_SETTINGS, ...doc.data, rates: { ...DEFAULT_SETTINGS.rates, ...doc.data.rates } };
+  return replaceOldSample({ ...DEFAULT_SETTINGS, ...doc.data, rates: { ...DEFAULT_SETTINGS.rates, ...doc.data.rates } });
 }
 
 // "12/2026-27": a running number per Indian financial year (April to March).
@@ -51,7 +51,7 @@ export async function nextQuoteNumber(now: Date) {
 export function toQuote(doc: Record<string, unknown>): Quote {
   const { _id, __v, createdAt, updatedAt, ...rest } = doc;
   void __v; void createdAt; void updatedAt;
-  return JSON.parse(JSON.stringify({ ...rest, id: String(_id) }));
+  return replaceOldSample(JSON.parse(JSON.stringify({ ...rest, id: String(_id) })) as Quote);
 }
 
 export async function findQuote(id: string): Promise<Quote | null> {

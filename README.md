@@ -49,4 +49,4 @@ npm test && npm run lint && npm run typecheck
 
 ## Limits
 
-There is no login. The app listens only on this computer (127.0.0.1). Add authentication before putting it on a network or the internet.
+Sign in with username `owner` and password `owner1234`; a session lasts 12 hours. To change them, set `APP_USER`, `APP_PASSWORD` and a long random `APP_SECRET` in `.env.local`. This is a single shared login without a limit on attempts, and the app listens only on this computer (127.0.0.1). Strengthen it before putting it on a network or the internet.

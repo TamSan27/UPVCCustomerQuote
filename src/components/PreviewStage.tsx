@@ -12,6 +12,14 @@ const SCENES = {
   "Brick wall": "repeating-linear-gradient(0deg,transparent 0 22px,#e7d8cc 22px 25px), repeating-linear-gradient(90deg,#b4674b 0 56px,#a85c42 56px 112px)",
 };
 
+// single click and keyboard alternatives to dragging (WCAG 2.5.7)
+const MOVES = [
+  { key: "ArrowLeft", name: "left", icon: "\u2190", x: -4, y: 0 },
+  { key: "ArrowUp", name: "up", icon: "\u2191", x: 0, y: -4 },
+  { key: "ArrowDown", name: "down", icon: "\u2193", x: 0, y: 4 },
+  { key: "ArrowRight", name: "right", icon: "\u2192", x: 4, y: 0 },
+];
+
 interface Props {
   design: Design;
   width: number;
@@ -57,19 +65,20 @@ export default function PreviewStage({ design, width, height, colour, glass, onD
     return { x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 };
   };
   const clamp = (v: number) => Math.min(100, Math.max(0, v));
+  const move = (x: number, y: number) => setPos((p) => ({ x: clamp(p.x + x), y: clamp(p.y + y) }));
 
   return (
     <div className="card flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2 text-sm">
-        <b className="mr-auto">Sample view: {design.name}</b>
+        <b className="mr-auto text-brand">Sample view: {design.name}</b>
         <select className="field !w-auto" value={photo ? "photo" : scene} aria-label="Background"
           onChange={(e) => { setPhoto(null); setScene(e.target.value as keyof typeof SCENES); }}>
           {Object.keys(SCENES).map((s) => <option key={s}>{s}</option>)}
           {photo && <option value="photo">Your photo</option>}
         </select>
-        <label className="btn">
+        <label className="btn focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-gold-ink">
           Upload site photo
-          <input type="file" accept="image/*" hidden onChange={(e) => {
+          <input type="file" accept="image/*" className="sr-only" onChange={(e) => {
             const f = e.target.files?.[0];
             if (f) setPhoto(URL.createObjectURL(f));
           }} />
@@ -88,6 +97,15 @@ export default function PreviewStage({ design, width, height, colour, glass, onD
       >
         <div
           className="absolute cursor-move drop-shadow-xl"
+          role="group"
+          tabIndex={0}
+          aria-label="Design position. Use the arrow keys or the move buttons."
+          onKeyDown={(e) => {
+            const step = MOVES.find((m) => m.key === e.key);
+            if (!step) return;
+            e.preventDefault();
+            move(step.x, step.y);
+          }}
           style={{ left: `${pos.x - wPct / 2}%`, top: `${pos.y - hPct / 2}%`, width: `${wPct}%`, height: `${hPct}%` }}
           onPointerDown={(e) => {
             const p = pointer(e);
@@ -111,13 +129,18 @@ export default function PreviewStage({ design, width, height, colour, glass, onD
         </label>
         {openable && (
           <>
-            <label className="flex items-center gap-2 font-medium text-emerald-800">Open
+            <label className="flex items-center gap-2 font-medium text-brand">Open
               <input type="range" min={0} max={100} value={Math.round(shownOpen * 100)} onChange={(e) => { setPlaying(false); setOpen(+e.target.value / 100); }} />
             </label>
             <button className="btn" onClick={() => setPlaying((p) => !p)}>{playing ? "Pause" : "Play"}</button>
           </>
         )}
-        <span className="text-slate-500">Drag the design to place it.</span>
+        <div role="group" aria-label="Move design" className="flex gap-1">
+          {MOVES.map((m) => (
+            <button key={m.key} type="button" className="btn min-w-9" aria-label={`Move ${m.name}`} onClick={() => move(m.x, m.y)}>{m.icon}</button>
+          ))}
+        </div>
+        <span className="text-slate-600">Drag the design, or use the arrows, to place it.</span>
       </div>
     </div>
   );

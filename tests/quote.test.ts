@@ -3,7 +3,8 @@ import { CATEGORIES, DESIGNS, getDesign, searchDesigns } from "../src/lib/catalo
 import { priceQuote, toFeet } from "../src/lib/pricing";
 import { quoteBody, standaloneHtml } from "../src/lib/quote-html";
 import { renderDesign } from "../src/lib/render";
-import { DEFAULT_SETTINGS, quoteInputSchema, type Quote } from "../src/lib/types";
+import { checkLogin, createSession, validSession } from "../src/lib/auth";
+import { cleanName, cleanPhone, DEFAULT_SETTINGS, quoteInputSchema, type Quote } from "../src/lib/types";
 
 const line = (width: number, height: number, qty: number, rate: number) => ({ width, height, qty, rate, unit: "ft" as const });
 
@@ -53,6 +54,28 @@ describe("catalogue", () => {
   it("searches", () => {
     expect(searchDesigns("sliding mesh").length).toBeGreaterThan(0);
     expect(searchDesigns("zzz")).toEqual([]);
+  });
+});
+
+describe("sign in and customer fields", () => {
+  it("accepts only the right login and an untampered, unexpired session", () => {
+    expect(checkLogin("owner", "owner1234")).toBe(true);
+    expect(checkLogin("owner", "owner123")).toBe(false);
+    expect(checkLogin(undefined, undefined)).toBe(false);
+    const session = createSession(0);
+    expect(validSession(session, 1000)).toBe(true);
+    expect(validSession(session, 13 * 60 * 60 * 1000)).toBe(false);
+    expect(validSession(`9${session}`, 1000)).toBe(false);
+    expect(validSession(undefined)).toBe(false);
+  });
+  it("keeps numbers out of names and limits phones to 10 digits", () => {
+    expect(cleanName("Ravi 2 Kumar9")).toBe("Ravi  Kumar");
+    expect(cleanPhone("98765-43210 99")).toBe("9876543210");
+    expect(cleanPhone("+91 98765 43210")).toBe("9876543210");
+    const customer = quoteInputSchema.shape.customer;
+    expect(customer.safeParse({ name: "Ravi", site: "", phone: "" }).success).toBe(true);
+    expect(customer.safeParse({ name: "Ravi2", site: "", phone: "" }).success).toBe(false);
+    expect(customer.safeParse({ name: "Ravi", site: "", phone: "12345" }).success).toBe(false);
   });
 });
 

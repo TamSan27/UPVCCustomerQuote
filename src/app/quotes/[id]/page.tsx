@@ -5,6 +5,8 @@ import { findQuote } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
+export const metadata = { title: "Quotation" };
+
 export default async function QuotePage({ params }: { params: Promise<{ id: string }> }) {
   const quote = await findQuote((await params).id);
   if (!quote) notFound();

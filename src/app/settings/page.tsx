@@ -15,7 +15,7 @@ export default function SettingsPage() {
     }).catch((e) => setMessage(e.message));
   }, []);
 
-  if (!s) return <p>{message || "Loading..."}</p>;
+  if (!s) return <p role="status">{message || "Loading..."}</p>;
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -26,9 +26,10 @@ export default function SettingsPage() {
 
   return (
     <form onSubmit={save} className="mx-auto flex max-w-3xl flex-col gap-4">
+      <h1 className="heading !text-lg">Rates and settings</h1>
       <div className="card grid gap-3 md:grid-cols-2">
-        <h2 className="font-bold md:col-span-2">Rates per sqft (Rs) and GST</h2>
-        <p className="text-sm text-amber-700 md:col-span-2">Starting rates are those in your Drawing Worksheet, before GST. Rates saved here take priority.</p>
+        <h2 className="heading md:col-span-2">Rates per sqft (Rs) and GST</h2>
+        <p className="text-sm text-gold-ink md:col-span-2">Starting rates are those in your Drawing Worksheet, before GST. Rates saved here take priority.</p>
         {Object.entries(CATEGORIES).flatMap(([category, subtypes]) =>
           subtypes.map((t) => (
             <label key={t} className="label">{category}: {t}
@@ -42,7 +43,7 @@ export default function SettingsPage() {
         </label>
       </div>
       <div className="card flex flex-col gap-3">
-        <h2 className="font-bold">Company details on the quotation</h2>
+        <h2 className="heading">Company details on the quotation</h2>
         {(Object.keys(s.company) as (keyof Settings["company"])[]).map((k) => (
           <label key={k} className="label capitalize">{k}
             <input className="field" value={s.company[k]} onChange={(e) => setS({ ...s, company: { ...s.company, [k]: e.target.value } })} />
