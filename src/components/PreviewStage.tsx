@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { getDesign, type Design } from "@/lib/catalog";
-import { hasSliding, parseDesign } from "@/lib/design";
+import { canOpen, hasHinged, parseDesign } from "@/lib/design";
+import { REST_OPEN } from "@/lib/opening";
 import type { FrameColour, GlassType } from "@/lib/render";
 import DesignSvg from "./DesignSvg";
 
@@ -27,13 +28,15 @@ export default function PreviewStage({ design, width, height, colour, glass, onD
   const [scale, setScale] = useState(60); // % of stage
   const [scene, setScene] = useState<keyof typeof SCENES>("House wall");
   const [photo, setPhoto] = useState<string | null>(null);
-  const [open, setOpen] = useState(0);
+  const [open, setOpen] = useState<number | null>(null); // null: not touched yet
   const [playing, setPlaying] = useState(false);
-  const sliding = hasSliding(parseDesign(design.spec));
+  const node = parseDesign(design.spec);
+  const openable = canOpen(node);
+  const shownOpen = open ?? (hasHinged(node) ? REST_OPEN : 0);
 
   useEffect(() => () => { if (photo) URL.revokeObjectURL(photo); }, [photo]);
   useEffect(() => {
-    if (!playing || !sliding) return;
+    if (!playing || !openable) return;
     let frame = 0;
     const start = performance.now();
     const tick = (now: number) => {
@@ -42,7 +45,7 @@ export default function PreviewStage({ design, width, height, colour, glass, onD
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [playing, sliding]);
+  }, [playing, openable]);
 
   // The stage is 16:10, so a % of its height is 1.6x the same % of its width.
   const ratio = width / height || 1;
@@ -99,17 +102,17 @@ export default function PreviewStage({ design, width, height, colour, glass, onD
           onPointerUp={() => (drag.current = null)}
           onPointerCancel={() => (drag.current = null)}
         >
-          <DesignSvg spec={design.spec} width={width} height={height} colour={colour} glass={glass} open={sliding ? open : 0} label={design.name} className="h-full w-full" />
+          <DesignSvg spec={design.spec} width={width} height={height} colour={colour} glass={glass} open={open ?? undefined} label={design.name} className="h-full w-full" />
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-4 text-sm">
         <label className="flex items-center gap-2">Size on picture
           <input type="range" min={15} max={95} value={scale} onChange={(e) => setScale(+e.target.value)} />
         </label>
-        {sliding && (
+        {openable && (
           <>
-            <label className="flex items-center gap-2 font-medium text-emerald-800">Slide open
-              <input type="range" min={0} max={100} value={Math.round(open * 100)} onChange={(e) => { setPlaying(false); setOpen(+e.target.value / 100); }} />
+            <label className="flex items-center gap-2 font-medium text-emerald-800">Open
+              <input type="range" min={0} max={100} value={Math.round(shownOpen * 100)} onChange={(e) => { setPlaying(false); setOpen(+e.target.value / 100); }} />
             </label>
             <button className="btn" onClick={() => setPlaying((p) => !p)}>{playing ? "Pause" : "Play"}</button>
           </>

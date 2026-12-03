@@ -1,6 +1,7 @@
 // One template for both the on-screen / PDF quotation and the downloadable HTML file.
 import { getDesign } from "./catalog";
-import { hasSliding, parseDesign } from "./design";
+import { canOpen, hasHinged, parseDesign } from "./design";
+import { bindOpening, REST_OPEN, sashTransform } from "./opening";
 import { money, priceQuote } from "./pricing";
 import { GLASS_TYPES, renderDesign } from "./render";
 import type { Quote } from "./types";
@@ -20,7 +21,8 @@ export const QUOTE_CSS = `
 .q th{color:#1f3f6e}
 .q td.r{text-align:right}
 .q td.design{width:200px}
-.q td.design svg{width:190px;height:125px;display:block;margin:auto}
+.q td.design svg{width:190px;height:170px;display:block;margin:auto}
+.q td[data-open] svg{cursor:pointer}
 .q .total td{font-weight:bold;color:#b00000}
 .q tr{break-inside:avoid}
 .q ul{margin:6px 0;padding-left:20px;list-style:disc}
@@ -36,10 +38,12 @@ export function quoteBody(q: Quote): string {
     const d = getDesign(item.designId)!;
     const l = p.lines[i];
     const svg = renderDesign(d.spec, { width: l.widthFt, height: l.heightFt, colour: item.colour, glass: item.glass, uid: `q${i}`, label: d.name });
-    const slider = hasSliding(parseDesign(d.spec))
-      ? `<input type="range" min="0" max="100" value="0" data-slide aria-label="Slide window ${esc(item.code)}"><div class="hint">Drag to slide open</div>`
+    const node = parseDesign(d.spec);
+    const openable = canOpen(node);
+    const slider = openable
+      ? `<input type="range" min="0" max="100" value="${hasHinged(node) ? REST_OPEN * 100 : 0}" aria-label="Open ${esc(item.code)}"><div class="hint">Click the drawing or drag to open</div>`
       : "";
-    return `<tr><td>${i + 1}</td><td>${esc(item.code)}</td><td>${+l.widthFt.toFixed(3)}</td><td>${+l.heightFt.toFixed(3)}</td><td>${l.area.toFixed(2)}</td><td>${item.qty}</td><td>${l.totalArea.toFixed(2)}</td><td>${money(item.rate)}</td><td class="r">${money(l.unitPrice)}</td><td class="r">${money(l.value)}</td><td class="design">${svg}${slider}<div>${esc(d.name)}</div></td><td>${esc(item.profile)}<br>${GLASS_TYPES[item.glass].name}</td></tr>`;
+    return `<tr><td>${i + 1}</td><td>${esc(item.code)}</td><td>${+l.widthFt.toFixed(3)}</td><td>${+l.heightFt.toFixed(3)}</td><td>${l.area.toFixed(2)}</td><td>${item.qty}</td><td>${l.totalArea.toFixed(2)}</td><td>${money(item.rate)}</td><td class="r">${money(l.unitPrice)}</td><td class="r">${money(l.value)}</td><td class="design"${openable ? " data-open" : ""}>${svg}${slider}<div>${esc(d.name)}</div></td><td>${esc(item.profile)}<br>${GLASS_TYPES[item.glass].name}</td></tr>`;
   }).join("");
   const c = q.company;
   const date = new Date(q.date).toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata" }).replaceAll("/", "-");
@@ -64,15 +68,7 @@ ${sumRow("Total Value", `Rs. ${money(p.total)}`, "total")}
 </div>`;
 }
 
-// Moves the sliding sashes in the same table cell as the range control.
-export function slideCell(input: HTMLInputElement) {
-  const open = Number(input.value) / 100;
-  input.closest("td")?.querySelectorAll<SVGGElement>(".sash").forEach((g) => {
-    g.setAttribute("transform", `translate(${Number(g.dataset.dx) * open} 0)`);
-  });
-}
-
 export function standaloneHtml(q: Quote): string {
-  const script = `document.addEventListener("input",function(e){var i=e.target;if(!i.matches("[data-slide]"))return;i.closest("td").querySelectorAll(".sash").forEach(function(g){g.setAttribute("transform","translate("+(g.getAttribute("data-dx")*i.value/100)+" 0)")})});`;
+  const script = `(${bindOpening.toString()})(document,${sashTransform.toString()});`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Quotation ${esc(q.number)} - ${esc(q.customer.name)}</title><style>body{margin:0;background:#fff}${QUOTE_CSS}</style></head><body>${quoteBody(q)}<script>${script}</script></body></html>`;
 }

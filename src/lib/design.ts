@@ -5,10 +5,11 @@
 //   A(x)    arched fixed light above x
 //   F fixed | CL CR casement (hinge side) | TH top hung | L louvre | LL LR louvred shutter
 //   X exhaust fan | P solid panel | HP glass over panel | MS mesh | E open space
-//   DL DR half-glazed door | GL GR full-glass door | PL PR panel door | T3 three-section door | T1 T2 triangles
+//   DL DR half-glazed door | GL GR full-glass door | PL PR panel door | T3 three-section door | T1 T2 triangles | TZ sloped top
+//   VL VR louvred door
 export type Leaf =
   | "F" | "CL" | "CR" | "TH" | "L" | "LL" | "LR" | "X" | "P" | "HP" | "MS" | "E"
-  | "DL" | "DR" | "GL" | "GR" | "PL" | "PR" | "T3" | "T1" | "T2";
+  | "DL" | "DR" | "GL" | "GR" | "PL" | "PR" | "T3" | "T1" | "T2" | "TZ" | "VL" | "VR";
 export type Sash = ">" | "<" | "<>" | "=" | "m";
 export type Node =
   | { type: "leaf"; kind: Leaf }
@@ -16,7 +17,7 @@ export type Node =
   | { type: "slide"; sashes: Sash[] }
   | { type: "arch"; child: Node };
 
-const LEAVES = new Set("F CL CR TH L LL LR X P HP MS E DL DR GL GR PL PR T3 T1 T2".split(" "));
+const LEAVES = new Set("F CL CR TH L LL LR X P HP MS E DL DR GL GR PL PR T3 T1 T2 TZ VL VR".split(" "));
 
 export function parseDesign(spec: string): Node {
   const src = spec.replace(/\s+/g, "");
@@ -58,8 +59,15 @@ export function parseDesign(spec: string): Node {
   return root;
 }
 
-export function hasSliding(n: Node): boolean {
-  if (n.type === "slide") return true;
-  if (n.type === "arch") return hasSliding(n.child);
-  return n.type === "split" && n.children.some((c) => hasSliding(c.node));
+const HINGED = new Set<Leaf>(["CL", "CR", "TH", "LL", "LR", "DL", "DR", "GL", "GR", "PL", "PR", "T3", "VL", "VR"]);
+
+// True when something in the design can be slid or swung open.
+export function canOpen(n: Node): boolean {
+  if (n.type === "slide") return n.sashes.some((s) => s !== "=");
+  if (n.type === "arch") return canOpen(n.child);
+  if (n.type === "leaf") return HINGED.has(n.kind);
+  return n.children.some((c) => canOpen(c.node));
 }
+
+export const hasHinged = (n: Node): boolean =>
+  n.type === "leaf" ? HINGED.has(n.kind) : n.type === "arch" ? hasHinged(n.child) : n.type === "split" && n.children.some((c) => hasHinged(c.node));

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { CATEGORIES, DESIGNS, searchDesigns } from "../src/lib/catalog";
+import { CATEGORIES, DESIGNS, getDesign, searchDesigns } from "../src/lib/catalog";
 import { priceQuote, toFeet } from "../src/lib/pricing";
-import { quoteBody } from "../src/lib/quote-html";
+import { quoteBody, standaloneHtml } from "../src/lib/quote-html";
 import { renderDesign } from "../src/lib/render";
 import { DEFAULT_SETTINGS, quoteInputSchema, type Quote } from "../src/lib/types";
 
@@ -38,9 +38,17 @@ describe("catalogue", () => {
       expect(svg, d.name).not.toMatch(/NaN|Infinity|undefined/);
     }
   });
-  it("moves sliding sashes only", () => {
+  it("moves sliding and hinged sashes, not fixed ones", () => {
     expect(renderDesign("S(<,>)")).toContain('class="sash"');
-    expect(renderDesign("C(CL,F)")).not.toContain('class="sash"');
+    expect(renderDesign("C(CL,F)").match(/class="sash"/g)).toHaveLength(1);
+    expect(renderDesign("C(DL,DR)", { open: 1 })).toContain('data-hinge="R"');
+    expect(renderDesign("C(F,F)")).not.toContain('class="sash"');
+  });
+  it("uses the worksheet rates and still finds designs of old quotations", () => {
+    expect(DEFAULT_SETTINGS.rates["Open Windows"]).toBe(450);
+    expect(DEFAULT_SETTINGS.rates["UPVC Partition"]).toBe(480);
+    expect(getDesign("W0-0")?.spec).toBe("F");
+    expect(getDesign("D0-29")?.spec).toBe("GL");
   });
   it("searches", () => {
     expect(searchDesigns("sliding mesh").length).toBeGreaterThan(0);
@@ -49,6 +57,13 @@ describe("catalogue", () => {
 });
 
 describe("quotation document", () => {
+  it("can open doors in the downloaded file", () => {
+    const door = DESIGNS.find((d) => d.spec === "DL")!;
+    const html = standaloneHtml({ id: "1", number: "1", date: "2026-12-03T00:00:00Z", customer: { name: "a", site: "", phone: "" }, items: [{ designId: door.id, code: "D1", width: 3, height: 7, unit: "ft", qty: 1, rate: 400, profile: "60CF", colour: "white", glass: "clear" }], gstPct: 18, company: DEFAULT_SETTINGS.company, notes: "", terms: "", total: 1 });
+    expect(html).toContain("data-open");
+    const script = html.split("<script>")[1].split("</script>")[0];
+    expect(() => new Function(script)).not.toThrow();
+  });
   const item = { designId: DESIGNS[0].id, code: "<img>", width: 3, height: 4, unit: "ft" as const, qty: 1, rate: 100, profile: "60CF", colour: "white" as const, glass: "pinhead" as const };
   const customer = { name: "<script>x</script>", site: "", phone: "" };
   it("escapes user input", () => {

@@ -1,4 +1,5 @@
 import { parseDesign, type Leaf, type Node, type Sash } from "./design";
+import { REST_OPEN, sashTransform } from "./opening";
 
 export const FRAME_COLOURS = {
   white: { name: "White", light: "#ffffff", dark: "#dfe3e6", line: "#2b3036" },
@@ -19,7 +20,7 @@ export interface RenderOptions {
   height?: number;
   colour?: FrameColour;
   glass?: GlassType;
-  open?: number; // 0..1, sliding sashes only
+  open?: number; // 0..1; when left out, sliding sashes are shut and hinged ones stand slightly open
   uid?: string; // keeps gradient ids unique on a page
   label?: string;
 }
@@ -40,7 +41,7 @@ const mitres = (a: Pt[], b: Pt[]) => a.map((p, i) => line(p, b[i])).join("");
 const lerp = (a: Pt, b: Pt, f: number): Pt => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
 
 export function renderDesign(spec: string, opts: RenderOptions = {}): string {
-  const { width = 4, height = 4, colour = "white", glass = "pinhead", open = 0, uid = "d", label = "" } = opts;
+  const { width = 4, height = 4, colour = "white", glass = "pinhead", open, uid = "d", label = "" } = opts;
   const ratio = Math.min(5, Math.max(0.25, width / height || 1));
   const W = ratio >= 1 ? 1000 : n(1000 * ratio);
   const H = ratio >= 1 ? n(1000 / ratio) : 1000;
@@ -87,24 +88,24 @@ export function renderDesign(spec: string, opts: RenderOptions = {}): string {
     return out + `<circle cx="${n(cx)}" cy="${n(cy)}" r="${n(r * 0.17)}" fill="#15181b"/>`;
   };
 
-  // A hinged sash drawn swung open: the hinge edge stays full size, the free edge is foreshortened.
-  const swung = (b: Box, hinge: "L" | "R" | "T"): Pt[] => {
-    const o = inset(b, t * 0.4);
-    const d = Math.min(o.w, o.h) * 0.09;
-    const [tl, tr, br, bl] = corners(o);
-    if (hinge === "L") return [tl, [tr[0] - d, tr[1] + d], [br[0] - d, br[1] - d], bl];
-    if (hinge === "R") return [[tl[0] + d, tl[1] + d], tr, br, [bl[0] + d, bl[1] - d]];
-    return [tl, tr, [br[0] - d, br[1] - d], [bl[0] + d, bl[1] - d]];
-  };
+  // A part that can move, with what the opening control needs to move it.
+  const moving = (hinge: "S" | "L" | "R" | "T", at: number, max: number, rest: number, body: string) =>
+    `<g class="sash" data-hinge="${hinge}" data-at="${n(at)}" data-max="${max}" transform="${sashTransform(hinge, n(at), max, open ?? rest)}">${body}</g>`;
   const shrink = (q: Pt[], d: number): Pt[] => {
     const sign: Pt[] = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
     return q.map((p, i) => [p[0] + sign[i][0] * d, p[1] + sign[i][1] * d]);
   };
+  // outer frame with the view seen through it once the sash has swung away
+  const opening = (b: Box) => profile(b, t * 0.4) + rect(inset(b, t * 0.4), `url(#${uid}s)`);
+  const swing = (b: Box, hinge: "L" | "R" | "T", max: number, body: string) => {
+    const o = inset(b, t * 0.4);
+    return opening(b) + moving(hinge, hinge === "L" ? o.x : hinge === "R" ? o.x + o.w : o.y, max, REST_OPEN, body);
+  };
 
   const casement = (b: Box, hinge: "L" | "R" | "T", louvred = false) => {
-    const q = swung(b, hinge);
+    const q = corners(inset(b, t * 0.4));
     const inner = shrink(q, Math.min(t * 0.8, b.w * 0.14, b.h * 0.14));
-    let out = profile(b, t * 0.4) + poly(q, frame) + mitres(q, inner);
+    let out = poly(q, frame) + mitres(q, inner);
     out += louvred ? louvres(inset(b, t * 1.5), inner) : poly(inner, pane);
     if (hinge === "L") out += handle(q[1][0] - t * 0.4, (q[1][1] + q[2][1]) / 2, -t * 1.1);
     else if (hinge === "R") out += handle(q[0][0] + t * 0.4, (q[0][1] + q[3][1]) / 2, t * 1.1);
@@ -112,14 +113,14 @@ export function renderDesign(spec: string, opts: RenderOptions = {}): string {
       const x = (q[2][0] + q[3][0]) / 2, y = q[2][1] - t * 0.4;
       out += `<path d="M${n(x)} ${n(y)}v${n(-t * 1.1)}" stroke="#15181b" stroke-width="${n(t * 0.28)}" stroke-linecap="round"/>`;
     }
-    return out;
+    return swing(b, hinge, 65, out);
   };
 
-  const door = (b: Box, hinge: "L" | "R", style: "half" | "glass" | "panel" | "tiers") => {
-    const q = swung(b, hinge);
+  const door = (b: Box, hinge: "L" | "R", style: "half" | "glass" | "panel" | "tiers" | "louvre") => {
+    const q = corners(inset(b, t * 0.4));
     const inner = shrink(q, Math.min(t * 0.9, b.w * 0.15));
     const [tl, tr, br, bl] = inner;
-    let out = profile(b, t * 0.4) + poly(q, frame) + mitres(q, inner);
+    let out = poly(q, frame) + mitres(q, inner);
     if (style === "glass") out += poly(inner, pane);
     else if (style === "panel") out += poly(inner, frame);
     else if (style === "tiers") {
@@ -128,13 +129,15 @@ export function renderDesign(spec: string, opts: RenderOptions = {}): string {
     }
     else {
       const a = lerp(tl, bl, 0.64), c = lerp(tr, br, 0.64), e = lerp(tl, bl, 0.7), f = lerp(tr, br, 0.7);
-      out += poly([tl, tr, c, a], pane) + poly([a, c, f, e], frame) + poly([e, f, br, bl], frame);
+      const upper: Pt[] = [tl, tr, c, a];
+      out += style === "louvre" ? louvres({ x: tl[0], y: tl[1], w: tr[0] - tl[0], h: a[1] - tl[1] }, upper) : poly(upper, pane);
+      out += poly([a, c, f, e], frame) + poly([e, f, br, bl], frame);
     }
     const x = hinge === "L" ? q[0][0] : q[1][0];
     for (const f of [0.14, 0.48, 0.82])
       out += rect({ x: x - t * 0.35, y: q[0][1] + b.h * f, w: t * 0.7, h: Math.min(t * 1.5, b.h * 0.08) }, "#c3c8cd", 'rx="3"');
     const free = hinge === "L" ? q[1][0] - t * 0.45 : q[0][0] + t * 0.45;
-    return out + handle(free, b.y + b.h * 0.52, hinge === "L" ? -t * 1.2 : t * 1.2);
+    return swing(b, hinge, 80, out + handle(free, b.y + b.h * 0.52, hinge === "L" ? -t * 1.2 : t * 1.2));
   };
 
   const leaf = (kind: Leaf, b: Box): string => {
@@ -161,6 +164,8 @@ export function renderDesign(spec: string, opts: RenderOptions = {}): string {
       case "PL": return door(b, "L", "panel");
       case "PR": return door(b, "R", "panel");
       case "T3": return door(b, "L", "tiers");
+      case "VL": return door(b, "L", "louvre");
+      case "VR": return door(b, "R", "louvre");
       default: return "";
     }
   };
@@ -205,7 +210,7 @@ export function renderDesign(spec: string, opts: RenderOptions = {}): string {
         const hx = i < count / 2 ? box.x + t * 0.25 : box.x + box.w - t * 0.55;
         out += rect({ x: hx, y: box.y + box.h * 0.4, w: t * 0.3, h: box.h * 0.2 }, "#15181b", 'rx="2"');
       }
-      return dx === undefined ? out : `<g class="sash" data-dx="${n(dx)}" transform="translate(${n(dx * open)} 0)">${out}</g>`;
+      return dx === undefined ? out : moving("S", dx, 0, 0, out);
     };
     // moving sashes are painted last so they pass in front
     const order = sashes.map((_, i) => i).sort((a, c) => Number(moves.has(a)) - Number(moves.has(c)));
@@ -235,9 +240,9 @@ export function renderDesign(spec: string, opts: RenderOptions = {}): string {
   const root = parseDesign(spec);
   const full: Box = { x: 2, y: 2, w: W - 4, h: H - 4 };
   let body: string;
-  if (root.type === "leaf" && (root.kind === "T1" || root.kind === "T2")) {
-    const outer: Pt[] = root.kind === "T1" ? [[2, 2], [W - 2, H - 2], [2, H - 2]] : [[W / 2, 2], [W - 2, H - 2], [2, H - 2]];
-    const cx = (outer[0][0] + outer[1][0] + outer[2][0]) / 3, cy = (outer[0][1] + outer[1][1] + outer[2][1]) / 3;
+  if (root.type === "leaf" && (root.kind === "T1" || root.kind === "T2" || root.kind === "TZ")) {
+    const outer: Pt[] = root.kind === "TZ" ? [[2, 2], [W - 2, H * 0.65], [W - 2, H - 2], [2, H - 2]] : root.kind === "T1" ? [[2, 2], [W - 2, H - 2], [2, H - 2]] : [[W / 2, 2], [W - 2, H - 2], [2, H - 2]];
+    const cx = outer.reduce((sum, p) => sum + p[0], 0) / outer.length, cy = outer.reduce((sum, p) => sum + p[1], 0) / outer.length;
     const inner = outer.map(([x, y]): Pt => [cx + (x - cx) * 0.86, cy + (y - cy) * 0.86]);
     body = poly(outer, frame) + poly(inner, pane) + mitres(outer, inner);
     if (root.kind === "T2") body += line(outer[0], [W / 2, H - 2], `stroke-width="${n(t * 0.5)}"`);

@@ -28,7 +28,7 @@ export default function SettingsPage() {
     <form onSubmit={save} className="mx-auto flex max-w-3xl flex-col gap-4">
       <div className="card grid gap-3 md:grid-cols-2">
         <h2 className="font-bold md:col-span-2">Rates per sqft (Rs) and GST</h2>
-        <p className="text-sm text-amber-700 md:col-span-2">The starting rates are sample values. Check each one against your price list before quoting.</p>
+        <p className="text-sm text-amber-700 md:col-span-2">Starting rates are those in your Drawing Worksheet, before GST. Rates saved here take priority.</p>
         {Object.entries(CATEGORIES).flatMap(([category, subtypes]) =>
           subtypes.map((t) => (
             <label key={t} className="label">{category}: {t}

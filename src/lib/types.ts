@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ALL_SUBTYPES, getDesign } from "./catalog";
+import { getDesign, SHEET_RATES } from "./catalog";
 import { FRAME_COLOURS, GLASS_TYPES, type FrameColour, type GlassType } from "./render";
 
 const text = (max: number) => z.string().trim().max(max);
@@ -46,10 +46,6 @@ export interface Quote extends QuoteInput {
   total: number;
 }
 
-// Starting rates in Rs per sqft, in sub type order. Only the casement figure is based on a real
-// quotation (Rs 279-331); the others are placeholders to be corrected under Settings.
-const START_RATES = [250, 325, 340, 380, 330, 300, 360, 420, 400, 400, 300, 280, 350];
-
 export const DEFAULT_SETTINGS: Settings = {
   company: {
     name: "Greener UPVC Systems",
@@ -60,7 +56,7 @@ export const DEFAULT_SETTINGS: Settings = {
     distributor: "Sarvesh UPVC Profiles India Pvt. Ltd.",
   },
   gstPct: 18,
-  rates: Object.fromEntries(ALL_SUBTYPES.map((s, i) => [s, START_RATES[i] ?? 300])),
+  rates: { ...SHEET_RATES },
   notes: "Open Frame Size 60*60 CF\nOpen Shutter Size 78*60 CS\nFriction Stay 304\nGlass 4MM Pinhead Glass",
   terms: [
     "Delivery charge",

@@ -1,5 +1,7 @@
 "use client";
-import { QUOTE_CSS, quoteBody, slideCell } from "@/lib/quote-html";
+import { useEffect, useRef } from "react";
+import { bindOpening, sashTransform } from "@/lib/opening";
+import { QUOTE_CSS, quoteBody } from "@/lib/quote-html";
 import type { Quote } from "@/lib/types";
 
 export function PrintButton() {
@@ -8,12 +10,10 @@ export function PrintButton() {
 
 // quoteBody escapes every user-entered value.
 export function QuoteDocument({ quote }: { quote: Quote }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => bindOpening(ref.current!, sashTransform), []);
   return (
-    <div className="mx-auto max-w-[1100px] bg-white shadow print:shadow-none"
-      onInput={(e) => {
-        const el = e.target as HTMLInputElement;
-        if (el.matches("[data-slide]")) slideCell(el);
-      }}>
+    <div ref={ref} className="mx-auto max-w-[1100px] bg-white shadow print:shadow-none">
       <style>{QUOTE_CSS}</style>
       <div dangerouslySetInnerHTML={{ __html: quoteBody(quote) }} />
     </div>

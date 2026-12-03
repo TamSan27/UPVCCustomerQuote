@@ -155,7 +155,7 @@ export default function Builder() {
             </div>
             <label className="label">{category} type
               <select className="field" value={subtype} onChange={(e) => choose(DESIGNS.find((d) => d.category === category && d.subtype === e.target.value)!)}>
-                {CATEGORIES[category].map((s) => <option key={s}>{s}</option>)}
+                {CATEGORIES[category].map((s) => <option key={s} value={s}>{s} (Rs {settings.rates[s]}/sqft)</option>)}
               </select>
             </label>
           </>

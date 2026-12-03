@@ -17,12 +17,12 @@ For everyday use (faster): `npm run build` once, then `npm start`.
 
 ## Using it
 
-1. **Rates & settings**: enter your real rates per sqft, GST %, company details, notes and terms. Do this first, the starting rates are samples.
-2. **New quote**: search, or pick Window / Door / Partition and then the type. Click a design (or drag it onto the sample view). Change the background or upload a site photo, and drag the design into place. Sliding designs have a *Slide open* control.
+1. **Rates & settings**: check the rates per sqft (they start from the Drawing Worksheet, one per type), GST %, company details, notes and terms. Do this first.
+2. **New quote**: search, or pick Window / Door / Partition and then the type. Click a design (or drag it onto the sample view). Change the background or upload a site photo, and drag the design into place. Sliding and hinged designs have an *Open* control.
 3. Enter size (feet, mm or inches), quantity and rate. Add to quote, enter the party name and save.
 4. On the quotation page:
    - **Print / Save as PDF** (choose "Save as PDF" as the printer).
-   - **Download interactive HTML**: one file you can send to the customer, with working sliders for sliding windows. A PDF cannot animate.
+   - **Download interactive HTML**: one file you can send to the customer, where clicking a drawing (or dragging its slider) opens the windows and doors. A PDF cannot animate.
 
 The sample view and its photo are for showing the customer; they are not saved with the quote.
 
