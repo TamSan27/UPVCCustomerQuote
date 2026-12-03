@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+import { CATEGORIES, DESIGNS, searchDesigns } from "../src/lib/catalog";
+import { priceQuote, toFeet } from "../src/lib/pricing";
+import { quoteBody } from "../src/lib/quote-html";
+import { renderDesign } from "../src/lib/render";
+import { DEFAULT_SETTINGS, quoteInputSchema, type Quote } from "../src/lib/types";
+
+const line = (width: number, height: number, qty: number, rate: number) => ({ width, height, qty, rate, unit: "ft" as const });
+
+describe("pricing", () => {
+  // CD CONSTRUCTION quotation 248/2025-26
+  const p = priceQuote([line(5.904, 4.264, 79, 324), line(3.936, 4.264, 23, 331), line(5.904, 6.888, 20, 279)], 18);
+  it("matches the vendor's existing quotation", () => {
+    expect(p.lines.map((l) => l.value.toFixed(2))).toEqual(["644370.49", "127769.77", "226920.48"]);
+    expect(p.subTotal.toFixed(2)).toBe("999060.74");
+    expect(p.gst.toFixed(2)).toBe("179830.93");
+    expect(p.total).toBe(1178892);
+    expect(p.totalArea.toFixed(2)).toBe("3188.14");
+    expect(p.avgRate.toFixed(2)).toBe("369.77");
+  });
+  it("converts units", () => {
+    expect(toFeet(1800, "mm")).toBeCloseTo(5.904);
+    expect(toFeet(36, "in")).toBe(3);
+  });
+});
+
+describe("catalogue", () => {
+  it("has unique ids and a design and rate for every sub type", () => {
+    expect(new Set(DESIGNS.map((d) => d.id)).size).toBe(DESIGNS.length);
+    for (const [c, subs] of Object.entries(CATEGORIES))
+      for (const s of subs) expect(DESIGNS.some((d) => d.category === c && d.subtype === s), s).toBe(true);
+    for (const d of DESIGNS) expect(DEFAULT_SETTINGS.rates[d.subtype], d.subtype).toBeGreaterThan(0);
+  });
+  it("renders every design without invalid numbers", () => {
+    for (const d of DESIGNS) {
+      const svg = renderDesign(d.spec, { width: d.width, height: d.height, open: 0.5 });
+      expect(svg, d.name).toMatch(/^<svg.*<\/svg>$/);
+      expect(svg, d.name).not.toMatch(/NaN|Infinity|undefined/);
+    }
+  });
+  it("moves sliding sashes only", () => {
+    expect(renderDesign("S(<,>)")).toContain('class="sash"');
+    expect(renderDesign("C(CL,F)")).not.toContain('class="sash"');
+  });
+  it("searches", () => {
+    expect(searchDesigns("sliding mesh").length).toBeGreaterThan(0);
+    expect(searchDesigns("zzz")).toEqual([]);
+  });
+});
+
+describe("quotation document", () => {
+  const item = { designId: DESIGNS[0].id, code: "<img>", width: 3, height: 4, unit: "ft" as const, qty: 1, rate: 100, profile: "60CF", colour: "white" as const, glass: "pinhead" as const };
+  const customer = { name: "<script>x</script>", site: "", phone: "" };
+  it("escapes user input", () => {
+    const q: Quote = { id: "1", number: "1/2026-27", date: "2026-12-03T00:00:00Z", customer, items: [item], gstPct: 18, company: DEFAULT_SETTINGS.company, notes: "", terms: "", total: 1416 };
+    const html = quoteBody(q);
+    expect(html).not.toContain("<script>x");
+    expect(html).not.toContain("<img>");
+  });
+  it("rejects bad input", () => {
+    expect(quoteInputSchema.safeParse({ customer, items: [item] }).success).toBe(true);
+    expect(quoteInputSchema.safeParse({ customer, items: [{ ...item, designId: "nope" }] }).success).toBe(false);
+    expect(quoteInputSchema.safeParse({ customer, items: [{ ...item, width: -1 }] }).success).toBe(false);
+    expect(quoteInputSchema.safeParse({ customer, items: [] }).success).toBe(false);
+  });
+});
